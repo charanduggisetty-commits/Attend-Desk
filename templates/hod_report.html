@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}HOD WhatsApp Reports{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">HOD WhatsApp Reports</h1>
+    <p class="text-muted mb-0">One message per department for the selected date, ready to send to each HOD.</p>
+  </div>
+  <a href="{{ url_for('hods') }}" class="btn btn-classic-outline">Manage HOD Contacts</a>
+</div>
+
+<div class="classic-card p-3 mb-4">
+  <form method="get" action="{{ url_for('hod_report') }}" class="row g-3 align-items-end">
+    <div class="col-12 col-sm-5 col-md-4">
+      <label for="report-date" class="form-label fw-bold mb-1">Report Date</label>
+      <input type="date" id="report-date" name="date" class="form-control" value="{{ date_str }}" required>
+    </div>
+    <div class="col-12 col-sm-auto">
+      <button type="submit" class="btn btn-terracotta">Generate Messages</button>
+    </div>
+  </form>
+</div>
+
+<div class="row g-4">
+  {% for item in reports_by_dept %}
+  <div class="col-12 col-lg-6">
+    <div class="classic-card overflow-hidden h-100 d-flex flex-column">
+      <div class="classic-card-header-dark d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="h5 mb-0">{{ item['department'] }}</span>
+        {% if item['hod'] %}
+          <span class="badge-outcome outcome-present">
+            HOD: {{ item['hod']['name'] }} (+{{ item['hod']['whatsapp'] }})
+          </span>
+        {% else %}
+          <span class="badge-outcome outcome-absent">No HOD saved</span>
+        {% endif %}
+      </div>
+
+      <div class="p-3 flex-grow-1 d-flex flex-column">
+        <label for="msg-{{ loop.index }}" class="form-label small fw-bold text-muted mb-1">Message Preview</label>
+        <textarea
+          id="msg-{{ loop.index }}"
+          class="form-control mono small flex-grow-1 mb-3"
+          rows="9"
+          readonly
+        >{{ item['message'] }}</textarea>
+
+        <div class="d-flex flex-wrap gap-2 mt-auto">
+          <button
+            type="button"
+            class="btn btn-classic-outline btn-copy-msg"
+            data-target="msg-{{ loop.index }}"
+          >Copy Message</button>
+
+          {% if item['wa_url'] %}
+            <a
+              href="{{ item['wa_url'] }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-terracotta"
+            >Send via WhatsApp</a>
+          {% else %}
+            <a
+              href="{{ url_for('hods', department=item['department']) }}"
+              class="btn btn-terracotta"
+            >Add HOD for {{ item['department'] }}</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    document.querySelectorAll(".btn-copy-msg").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const textarea = document.getElementById(btn.dataset.target);
+        if (!textarea) return;
+        const original = btn.textContent;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(textarea.value);
+          } else {
+            textarea.select();
+            document.execCommand("copy");
+          }
+          btn.textContent = "Copied!";
+          setTimeout(() => { btn.textContent = original; }, 1800);
+        } catch (_err) {
+          textarea.select();
+          document.execCommand("copy");
+          btn.textContent = "Copied!";
+          setTimeout(() => { btn.textContent = original; }, 1800);
+        }
+      });
+    });
+  })();
+</script>
+{% endblock %}

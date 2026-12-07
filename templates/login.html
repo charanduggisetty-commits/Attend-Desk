@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Sign In{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-4">
+  <div class="col-12 col-md-8 col-lg-5">
+    <div class="classic-card overflow-hidden">
+      <div class="classic-card-header-dark text-center py-3">
+        <h1 class="h4 mb-1">AttendDesk</h1>
+        <p class="mb-0 small" style="color: var(--text-on-accent);">Select your role and sign in to continue</p>
+      </div>
+      <div class="p-4">
+        <form method="post" action="{{ url_for('login') }}" novalidate>
+          {% if next_url %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+          {% endif %}
+          <fieldset class="mb-3">
+            <legend class="form-label fw-bold fs-6 mb-2">Account Role</legend>
+            <div class="row g-2" role="radiogroup" aria-label="Login role">
+              <div class="col-6">
+                <input
+                  type="radio"
+                  class="btn-check"
+                  name="login_role"
+                  id="role-faculty"
+                  value="faculty"
+                  {% if selected_role != 'student' %}checked{% endif %}
+                >
+                <label class="btn btn-classic-outline w-100 py-2" id="label-faculty" for="role-faculty">
+                  Faculty
+                </label>
+              </div>
+              <div class="col-6">
+                <input
+                  type="radio"
+                  class="btn-check"
+                  name="login_role"
+                  id="role-student"
+                  value="student"
+                  {% if selected_role == 'student' %}checked{% endif %}
+                >
+                <label class="btn btn-classic-outline w-100 py-2" id="label-student" for="role-student">
+                  Student
+                </label>
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="mb-3">
+            <label for="username" class="form-label fw-bold" id="username-label">
+              {% if selected_role == 'student' %}Roll Number{% else %}Faculty Username{% endif %}
+            </label>
+            <input
+              type="text"
+              class="form-control"
+              id="username"
+              name="username"
+              value="{{ entered_username }}"
+              autocomplete="username"
+              required
+              autofocus
+            >
+          </div>
+
+          <div class="mb-4">
+            <label for="password" class="form-label fw-bold">Password</label>
+            <input
+              type="password"
+              class="form-control"
+              id="password"
+              name="password"
+              autocomplete="current-password"
+              required
+            >
+            <div class="form-text mt-1" id="role-hint">
+              {% if selected_role == 'student' %}
+                First-time students: both Roll Number and Password are your roll number (e.g., <code>21CS001</code>).
+              {% else %}
+                Sign in with your faculty username and password.
+              {% endif %}
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-terracotta w-100 py-2">Sign In</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    const facultyRadio = document.getElementById("role-faculty");
+    const studentRadio = document.getElementById("role-student");
+    const labelFaculty = document.getElementById("label-faculty");
+    const labelStudent = document.getElementById("label-student");
+    const usernameLabel = document.getElementById("username-label");
+    const roleHint = document.getElementById("role-hint");
+
+    function syncRoleUI() {
+      const isStudent = studentRadio.checked;
+      labelFaculty.classList.toggle("btn-terracotta", !isStudent);
+      labelFaculty.classList.toggle("btn-classic-outline", isStudent);
+      labelStudent.classList.toggle("btn-terracotta", isStudent);
+      labelStudent.classList.toggle("btn-classic-outline", !isStudent);
+
+      if (isStudent) {
+        usernameLabel.textContent = "Roll Number";
+        roleHint.innerHTML = "First-time students: both Roll Number and Password are your roll number (e.g., <code>21CS001</code>).";
+      } else {
+        usernameLabel.textContent = "Faculty Username";
+        roleHint.textContent = "Sign in with your faculty username and password.";
+      }
+    }
+
+    facultyRadio.addEventListener("change", syncRoleUI);
+    studentRadio.addEventListener("change", syncRoleUI);
+    syncRoleUI();
+  })();
+</script>
+{% endblock %}

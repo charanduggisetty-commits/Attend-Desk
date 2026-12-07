@@ -1,0 +1,231 @@
+{# Shared Department Presentees vs Absentees & Attendance % Graphs.
+   Expects: chart_data dict with labels, primary, optional secondary, default_view.
+#}
+<section id="section-graphs" class="mb-4" aria-label="Department attendance graphs">
+  <div class="classic-card overflow-hidden">
+    <div class="classic-card-header-dark d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h2 class="h5 mb-0">Department Attendance Graphs</h2>
+        <div class="small" id="chart-active-subtitle" style="color: var(--text-on-accent);">
+          {{ chart_data['secondary']['label'] if (chart_data['default_view'] == 'secondary' and chart_data['secondary']) else chart_data['primary']['label'] }}
+        </div>
+      </div>
+
+      {% if chart_data['secondary'] %}
+      <div class="btn-group btn-group-sm" role="group" aria-label="Switch chart time range">
+        <button
+          type="button"
+          class="btn {{ 'btn-terracotta' if chart_data['default_view'] == 'primary' else 'btn-classic-outline' }} chart-view-btn"
+          data-view="primary"
+        >{{ chart_data['primary']['label'] }}</button>
+        <button
+          type="button"
+          class="btn {{ 'btn-terracotta' if chart_data['default_view'] == 'secondary' else 'btn-classic-outline' }} chart-view-btn"
+          data-view="secondary"
+        >{{ chart_data['secondary']['label'] }}</button>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="p-3 p-md-4">
+      <div id="chart-empty-banner" class="alert alert-info alert-classic mb-3 d-none">
+        No attendance marks have been recorded for this period yet. Take attendance to populate the department bars.
+      </div>
+
+      <div class="row g-4">
+        <div class="col-12 col-lg-7">
+          <div class="p-3 h-100" style="background-color: var(--bg-cream); border: 2px solid var(--ink); border-radius: 0.5rem;">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h3 class="h6 mb-0">Presentees vs Absentees by Department</h3>
+              <div class="d-flex gap-2 small">
+                <span class="badge-outcome outcome-present">Present</span>
+                <span class="badge-outcome outcome-absent">Absent</span>
+              </div>
+            </div>
+            <div style="position: relative; height: 280px;">
+              <canvas id="deptCountsChart" aria-label="Bar chart of presentees and absentees per department" role="img"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 col-lg-5">
+          <div class="p-3 h-100" style="background-color: var(--bg-cream); border: 2px solid var(--ink); border-radius: 0.5rem;">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h3 class="h6 mb-0">Department Attendance Rate (%)</h3>
+              <span class="badge-outcome outcome-neutral">75% Target</span>
+            </div>
+            <div style="position: relative; height: 280px;">
+              <canvas id="deptPctChart" aria-label="Bar chart of attendance percentage per department" role="img"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script type="application/json" id="dept-chart-data">{{ chart_data | tojson }}</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  (function () {
+    const dataEl = document.getElementById("dept-chart-data");
+    if (!dataEl || typeof Chart === "undefined") return;
+
+    const payload = JSON.parse(dataEl.textContent);
+    const countsCanvas = document.getElementById("deptCountsChart");
+    const pctCanvas = document.getElementById("deptPctChart");
+    const emptyBanner = document.getElementById("chart-empty-banner");
+    const subtitleEl = document.getElementById("chart-active-subtitle");
+    if (!countsCanvas || !pctCanvas) return;
+
+    const INK = "#24201D";
+    const SAGE = "#4E6F5E";
+    const TERRACOTTA = "#B85239";
+    const NEUTRAL = "#EFE7DA";
+    const GRID = "#DDD3C6";
+
+    let countsChart = null;
+    let pctChart = null;
+
+    function buildPctColors(series) {
+      return series.pct.map((val, idx) => {
+        if (!series.has_records[idx]) return NEUTRAL;
+        return val >= 75 ? SAGE : TERRACOTTA;
+      });
+    }
+
+    function renderView(viewKey) {
+      const series = (viewKey === "secondary" && payload.secondary) ? payload.secondary : payload.primary;
+      if (subtitleEl) subtitleEl.textContent = series.label;
+      if (emptyBanner) {
+        emptyBanner.classList.toggle("d-none", series.total_marks > 0);
+      }
+
+      document.querySelectorAll(".chart-view-btn").forEach((btn) => {
+        const active = btn.dataset.view === viewKey;
+        btn.classList.toggle("btn-terracotta", active);
+        btn.classList.toggle("btn-classic-outline", !active);
+      });
+
+      const pctColors = buildPctColors(series);
+
+      if (countsChart) countsChart.destroy();
+      countsChart = new Chart(countsCanvas, {
+        type: "bar",
+        data: {
+          labels: payload.labels,
+          datasets: [
+            {
+              label: "Presentees",
+              data: series.present,
+              backgroundColor: SAGE,
+              borderColor: INK,
+              borderWidth: 2,
+              borderRadius: 4,
+            },
+            {
+              label: "Absentees",
+              data: series.absent,
+              backgroundColor: TERRACOTTA,
+              borderColor: INK,
+              borderWidth: 2,
+              borderRadius: 4,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: { color: INK, font: { family: "Source Sans 3", weight: "600" } },
+            },
+            tooltip: {
+              callbacks: {
+                afterBody: (items) => {
+                  if (!items.length) return "";
+                  const idx = items[0].dataIndex;
+                  return "Registered students: " + series.students[idx];
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              ticks: { color: INK, font: { family: "Source Sans 3", weight: "700" } },
+              grid: { display: false },
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { precision: 0, color: INK },
+              grid: { color: GRID },
+            },
+          },
+        },
+      });
+
+      if (pctChart) pctChart.destroy();
+      pctChart = new Chart(pctCanvas, {
+        type: "bar",
+        data: {
+          labels: payload.labels,
+          datasets: [
+            {
+              label: "Attendance %",
+              data: series.pct,
+              backgroundColor: pctColors,
+              borderColor: INK,
+              borderWidth: 2,
+              borderRadius: 4,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const idx = ctx.dataIndex;
+                  if (!series.has_records[idx]) return "No records yet";
+                  return (
+                    ctx.parsed.y +
+                    "% (" +
+                    series.present[idx] +
+                    " Present, " +
+                    series.absent[idx] +
+                    " Absent)"
+                  );
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              ticks: { color: INK, font: { family: "Source Sans 3", weight: "700" } },
+              grid: { display: false },
+            },
+            y: {
+              beginAtZero: true,
+              max: 100,
+              ticks: {
+                color: INK,
+                callback: (val) => val + "%",
+              },
+              grid: { color: GRID },
+            },
+          },
+        },
+      });
+    }
+
+    document.querySelectorAll(".chart-view-btn").forEach((btn) => {
+      btn.addEventListener("click", () => renderView(btn.dataset.view));
+    });
+
+    renderView(payload.default_view || "primary");
+  })();
+</script>

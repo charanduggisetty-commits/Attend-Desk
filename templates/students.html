@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Students{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Student Directory</h1>
+    <p class="text-muted mb-0">Register, search, filter, and manage student accounts.</p>
+  </div>
+  <a href="{{ url_for('new_student') }}" class="btn btn-terracotta">+ Register Student</a>
+</div>
+
+<div class="classic-card p-3 mb-4">
+  <form method="get" action="{{ url_for('students_list') }}" class="row g-3 align-items-end">
+    <div class="col-12 col-md-4">
+      <label for="search-q" class="form-label fw-bold mb-1">Search</label>
+      <input
+        type="text"
+        id="search-q"
+        name="q"
+        class="form-control"
+        placeholder="Roll no, name, mobile, email…"
+        value="{{ q }}"
+      >
+    </div>
+    {% with col_class='col-12 col-sm-4 col-md-2' %}
+      {% include "_filters.html" %}
+    {% endwith %}
+    <div class="col-12 col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-terracotta flex-grow-1">Filter</button>
+      <a href="{{ url_for('students_list') }}" class="btn btn-classic-outline">Clear</a>
+    </div>
+  </form>
+</div>
+
+<div class="classic-card overflow-hidden">
+  <div class="classic-card-header d-flex justify-content-between align-items-center">
+    <span>Registered Students</span>
+    <span class="badge-outcome outcome-neutral">{{ students|length }} found</span>
+  </div>
+  {% if students %}
+  <div class="table-responsive">
+    <table class="table table-classic table-hover">
+      <thead>
+        <tr>
+          <th>Roll No</th>
+          <th>Name</th>
+          <th>Class</th>
+          <th>Mobile</th>
+          <th>Attendance</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for stu in students %}
+          {% set total = stu['total_count'] %}
+          {% set present = stu['present_count'] %}
+          {% set pct = ((present * 100.0 / total)|round(1)) if total > 0 else none %}
+        <tr>
+          <td class="mono fw-bold">{{ stu['roll_no'] }}</td>
+          <td>
+            <a href="{{ url_for('student_detail', student_id=stu['id']) }}" class="fw-bold text-decoration-none" style="color: var(--terracotta-dark);">
+              {{ stu['name'] }}
+            </a>
+            {% if stu['email'] %}
+              <div class="small text-muted">{{ stu['email'] }}</div>
+            {% endif %}
+          </td>
+          <td>{{ stu['department'] }} · Year {{ stu['year'] }} · Sec {{ stu['section'] }}</td>
+          <td class="mono small">{{ stu['mobile'] or '—' }}</td>
+          <td>
+            {% if pct is not none %}
+              <span class="badge-outcome {{ 'outcome-absent' if pct < 75 else 'outcome-present' }}">
+                {{ pct }}% ({{ present }}/{{ total }})
+              </span>
+            {% else %}
+              <span class="badge-outcome outcome-neutral">Not marked</span>
+            {% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{{ url_for('student_detail', student_id=stu['id']) }}" class="btn btn-classic-outline btn-sm">View</a>
+            <a href="{{ url_for('edit_student', student_id=stu['id']) }}" class="btn btn-classic-outline btn-sm">Edit</a>
+            <form method="post" action="{{ url_for('delete_student', student_id=stu['id']) }}" class="d-inline" onsubmit="return confirm('Delete student {{ stu['name'] }} ({{ stu['roll_no'] }}) and all their attendance records?');">
+              <button type="submit" class="btn btn-classic-danger btn-sm">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-4 text-center text-muted">
+    No students match the current filters.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

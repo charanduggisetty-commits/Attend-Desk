@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}HOD Contacts{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Department HOD Contacts</h1>
+    <p class="text-muted mb-0">One HOD per department. 10-digit WhatsApp numbers automatically receive country code 91.</p>
+  </div>
+  <a href="{{ url_for('hod_report') }}" class="btn btn-classic-outline">Back to HOD Reports</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-lg-5">
+    <div class="classic-card overflow-hidden">
+      <div class="classic-card-header-dark">
+        <h2 class="h5 mb-0">Add or Update HOD</h2>
+      </div>
+      <div class="p-4">
+        <form method="post" action="{{ url_for('hods') }}">
+          <div class="mb-3">
+            <label for="hod-department" class="form-label fw-bold">Department <span class="text-danger">*</span></label>
+            <select id="hod-department" name="department" class="form-select" required>
+              <option value="">Select department…</option>
+              {% for dept in DEPARTMENTS %}
+                <option value="{{ dept }}" {% if form_data['department'] == dept %}selected{% endif %}>{{ dept }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label for="hod-name" class="form-label fw-bold">HOD Name <span class="text-danger">*</span></label>
+            <input
+              type="text"
+              id="hod-name"
+              name="name"
+              class="form-control"
+              value="{{ form_data['name'] }}"
+              placeholder="Dr. S. Krishnan"
+              required
+            >
+          </div>
+          <div class="mb-4">
+            <label for="hod-whatsapp" class="form-label fw-bold">WhatsApp Number <span class="text-danger">*</span></label>
+            <input
+              type="tel"
+              id="hod-whatsapp"
+              name="whatsapp"
+              class="form-control mono"
+              value="{{ form_data['whatsapp'] }}"
+              placeholder="9876543210 or +919876543210"
+              required
+            >
+            <div class="form-text">Enter 10 digits (auto-prefixed with default country code) or full international digits.</div>
+          </div>
+          <button type="submit" class="btn btn-terracotta w-100">Save HOD Contact</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-7">
+    <div class="classic-card overflow-hidden">
+      <div class="classic-card-header d-flex justify-content-between align-items-center">
+        <span>All 7 Departments</span>
+        <span class="badge-outcome outcome-neutral">7 Departments</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-classic">
+          <thead>
+            <tr>
+              <th>Department</th>
+              <th>HOD Name</th>
+              <th>WhatsApp</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in hod_rows %}
+            <tr>
+              <td class="fw-bold">{{ row['department'] }}</td>
+              {% if row['hod'] %}
+                <td>{{ row['hod']['name'] }}</td>
+                <td class="mono">+{{ row['hod']['whatsapp'] }}</td>
+                <td class="text-end text-nowrap">
+                  <a href="{{ url_for('hods', department=row['department']) }}" class="btn btn-classic-outline btn-sm">Edit</a>
+                  <form method="post" action="{{ url_for('delete_hod', dept=row['department']) }}" class="d-inline" onsubmit="return confirm('Remove HOD contact for {{ row['department'] }}?');">
+                    <button type="submit" class="btn btn-classic-danger btn-sm">Remove</button>
+                  </form>
+                </td>
+              {% else %}
+                <td class="text-muted">Not assigned</td>
+                <td><span class="badge-outcome outcome-neutral">—</span></td>
+                <td class="text-end">
+                  <a href="{{ url_for('hods', department=row['department']) }}" class="btn btn-terracotta btn-sm">Add</a>
+                </td>
+              {% endif %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

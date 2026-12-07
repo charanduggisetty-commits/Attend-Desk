@@ -1,0 +1,387 @@
+{% extends "base.html" %}
+{% block title %}All Outcomes{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">All Outcomes — Single Register View</h1>
+    <p class="text-muted mb-0">
+      Daily class outcomes, student percentages, below-75% alerts, monthly totals, and HOD WhatsApp reports on one URL.
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('export_reports_csv', department=department, year=year, section=section, month=month) }}" class="btn btn-terracotta">Export CSV</a>
+    <a href="{{ url_for('attendance_entry', department=department, year=year, section=section, date=date_str) }}" class="btn btn-classic-outline">Take Attendance</a>
+  </div>
+</div>
+
+<!-- Quick Jump Bar across all system sections & URLs -->
+<div class="classic-card-tint p-3 mb-4">
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <span class="fw-bold small text-uppercase me-1">Jump to section:</span>
+    <a href="#section-graphs" class="badge-outcome outcome-present text-decoration-none">Graphs</a>
+    <a href="#section-classes" class="badge-outcome outcome-neutral text-decoration-none">Classes</a>
+    <a href="#section-students" class="badge-outcome outcome-neutral text-decoration-none">Students ({{ rows|length }})</a>
+    <a href="#section-below75" class="badge-outcome outcome-absent text-decoration-none">Below 75% ({{ below_75_rows|length }})</a>
+    <a href="#section-recent" class="badge-outcome outcome-neutral text-decoration-none">Recent Entries</a>
+    <a href="#section-monthly" class="badge-outcome outcome-neutral text-decoration-none">Monthly Summary</a>
+    <a href="#section-hod" class="badge-outcome outcome-present text-decoration-none">HOD WhatsApp ({{ hod_reports|length }})</a>
+    <span class="ms-auto small text-muted">
+      Other pages:
+      <a href="{{ url_for('dashboard') }}" class="fw-bold" style="color: var(--terracotta-dark);">Dashboard</a> ·
+      <a href="{{ url_for('students_list') }}" class="fw-bold" style="color: var(--terracotta-dark);">Students</a> ·
+      <a href="{{ url_for('reports') }}" class="fw-bold" style="color: var(--terracotta-dark);">Reports</a> ·
+      <a href="{{ url_for('hods') }}" class="fw-bold" style="color: var(--terracotta-dark);">HODs</a>
+    </span>
+  </div>
+</div>
+
+<!-- Unified Filters -->
+<div class="classic-card p-3 mb-4">
+  <form method="get" action="{{ url_for('all_outcomes') }}" class="row g-3 align-items-end">
+    {% with col_class='col-12 col-sm-6 col-md-2' %}
+      {% include "_filters.html" %}
+    {% endwith %}
+    <div class="col-12 col-sm-6 col-md-3">
+      <label for="outcomes-date" class="form-label fw-bold mb-1">Day Outcome Date</label>
+      <input type="date" id="outcomes-date" name="date" class="form-control" value="{{ date_str }}" required>
+    </div>
+    <div class="col-12 col-sm-6 col-md-3">
+      <label for="outcomes-month" class="form-label fw-bold mb-1">Report Month (Optional)</label>
+      <input type="month" id="outcomes-month" name="month" class="form-control" value="{{ month }}">
+    </div>
+    <div class="col-12 d-flex flex-wrap gap-2">
+      <button type="submit" class="btn btn-terracotta">Update All Outcomes</button>
+      <a href="{{ url_for('all_outcomes') }}" class="btn btn-classic-outline">Reset</a>
+    </div>
+  </form>
+</div>
+
+<!-- Summary Outcome KPIs -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="classic-card p-3 h-100">
+      <div class="stat-label text-muted">Students</div>
+      <div class="stat-value mt-1">{{ rows|length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="classic-card p-3 h-100" style="background-color: var(--outcome-present-bg);">
+      <div class="stat-label" style="color: var(--outcome-present-ink);">Present ({{ date_str }})</div>
+      <div class="stat-value mt-1" style="color: var(--outcome-present-ink);">{{ day_present }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="classic-card p-3 h-100" style="background-color: var(--outcome-absent-bg);">
+      <div class="stat-label" style="color: var(--outcome-absent-ink);">Absent ({{ date_str }})</div>
+      <div class="stat-value mt-1" style="color: var(--outcome-absent-ink);">{{ day_absent }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="classic-card p-3 h-100" style="background-color: var(--outcome-neutral-bg);">
+      <div class="stat-label">Not Marked</div>
+      <div class="stat-value mt-1">{{ day_not_marked }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="classic-card-terracotta p-3 h-100">
+      <div class="stat-label" style="color: var(--text-on-accent);">Overall %</div>
+      <div class="stat-value mt-1">{% if overall_pct is not none %}{{ overall_pct }}%{% else %}—{% endif %}</div>
+      <div class="small" style="color: var(--text-on-accent);">{{ total_marked }} marks</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2">
+    <div class="classic-card p-3 h-100" style="background-color: var(--outcome-absent-bg);">
+      <div class="stat-label" style="color: var(--outcome-absent-ink);">Below 75%</div>
+      <div class="stat-value mt-1" style="color: var(--outcome-absent-ink);">{{ below_75_rows|length }}</div>
+      <div class="small">HODs: {{ hod_assigned_count }}/{{ hod_reports|length }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Department Presentees & Absentees Graphs -->
+{% include "_dept_charts.html" %}
+
+<!-- 1. Class-by-Class Outcomes -->
+<section id="section-classes" class="classic-card overflow-hidden mb-4">
+  <div class="classic-card-header-dark d-flex justify-content-between align-items-center">
+    <span>Class Outcomes for {{ date_str }}</span>
+    <span class="badge-outcome outcome-neutral">{{ class_outcomes|length }} class{{ '' if class_outcomes|length == 1 else 'es' }}</span>
+  </div>
+  {% if class_outcomes %}
+  <div class="table-responsive">
+    <table class="table table-classic">
+      <thead>
+        <tr>
+          <th>Class</th>
+          <th>Registered</th>
+          <th>Outcome on {{ date_str }}</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in class_outcomes %}
+          {% set unmarked = c['total_students'] - c['present_count'] - c['absent_count'] %}
+        <tr>
+          <td class="fw-bold">{{ c['department'] }} · Year {{ c['year'] }} · Section {{ c['section'] }}</td>
+          <td>{{ c['total_students'] }}</td>
+          <td>
+            {% if c['present_count'] == 0 and c['absent_count'] == 0 %}
+              <span class="badge-outcome outcome-neutral">Not marked yet</span>
+            {% else %}
+              <span class="badge-outcome outcome-present">Present {{ c['present_count'] }}/{{ c['total_students'] }}</span>
+              <span class="badge-outcome outcome-absent">Absent {{ c['absent_count'] }}/{{ c['total_students'] }}</span>
+              {% if unmarked > 0 %}
+                <span class="badge-outcome outcome-neutral">Not marked: {{ unmarked }}</span>
+              {% endif %}
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('attendance_entry', department=c['department'], year=c['year'], section=c['section'], date=date_str) }}" class="btn btn-classic-outline btn-sm">Open Register</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-4 text-center text-muted">No classes match these filters.</div>
+  {% endif %}
+</section>
+
+<!-- 2. Student-Wise Outcomes -->
+<section id="section-students" class="classic-card overflow-hidden mb-4">
+  <div class="classic-card-header d-flex justify-content-between align-items-center">
+    <span>All Student Outcomes {{ '(' ~ month ~ ')' if month else '(All Dates)' }}</span>
+    <a href="{{ url_for('new_student') }}" class="btn btn-terracotta btn-sm">+ Register Student</a>
+  </div>
+  {% if rows %}
+  <div class="table-responsive">
+    <table class="table table-classic">
+      <thead>
+        <tr>
+          <th>Roll No</th>
+          <th>Name</th>
+          <th>Class</th>
+          <th>Mobile</th>
+          <th>On {{ date_str }}</th>
+          <th>Present / Marked</th>
+          <th>Overall %</th>
+          <th class="text-end">Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr class="{{ 'row-below-75' if r['below_75'] else '' }}">
+          <td class="mono fw-bold">{{ r['roll_no'] }}</td>
+          <td class="fw-bold">{{ r['name'] }}</td>
+          <td>{{ r['department'] }} · Y{{ r['year'] }} · {{ r['section'] }}</td>
+          <td class="mono small">{{ r['mobile'] or '—' }}</td>
+          <td>
+            {% if r['day_status'] == 'Present' %}
+              <span class="badge-outcome outcome-present">Present</span>
+            {% elif r['day_status'] == 'Absent' %}
+              <span class="badge-outcome outcome-absent">Absent</span>
+            {% else %}
+              <span class="badge-outcome outcome-neutral">Not marked</span>
+            {% endif %}
+          </td>
+          <td>{{ r['present_count'] }} / {{ r['total_marked'] }}</td>
+          <td>
+            {% if r['percentage'] is not none %}
+              <span class="badge-outcome {{ 'outcome-absent' if r['below_75'] else 'outcome-present' }}">{{ r['percentage'] }}%</span>
+            {% else %}
+              <span class="badge-outcome outcome-neutral">No records</span>
+            {% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{{ url_for('student_detail', student_id=r['id']) }}" class="btn btn-classic-outline btn-sm">View</a>
+            <a href="{{ url_for('edit_student', student_id=r['id']) }}" class="btn btn-classic-outline btn-sm">Edit</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-4 text-center text-muted">No students match the selected filters.</div>
+  {% endif %}
+</section>
+
+<!-- 3. Below 75% + Recent Entries + Monthly Summary -->
+<div class="row g-4 mb-4">
+  <div class="col-12 col-lg-6">
+    <section id="section-below75" class="classic-card overflow-hidden h-100">
+      <div class="classic-card-header d-flex justify-content-between align-items-center">
+        <span>Students Below 75%</span>
+        <span class="badge-outcome outcome-absent">{{ below_75_rows|length }}</span>
+      </div>
+      {% if below_75_rows %}
+      <div class="table-responsive">
+        <table class="table table-classic">
+          <thead>
+            <tr>
+              <th>Roll No</th>
+              <th>Name</th>
+              <th>%</th>
+              <th>Mobile</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in below_75_rows %}
+            <tr class="row-below-75">
+              <td class="mono fw-bold">{{ r['roll_no'] }}</td>
+              <td>{{ r['name'] }}</td>
+              <td><span class="badge-outcome outcome-absent">{{ r['percentage'] }}%</span></td>
+              <td class="mono small">{{ r['mobile'] or 'Not added' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted">No students below 75% in this view.</div>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <section id="section-recent" class="classic-card overflow-hidden h-100">
+      <div class="classic-card-header">Recent Register Entries</div>
+      {% if recent_entries %}
+      <div class="table-responsive">
+        <table class="table table-classic">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Class</th>
+              <th>P / A / Total</th>
+              <th class="text-end">Open</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for e in recent_entries %}
+            <tr>
+              <td class="mono">{{ e['date'] }}</td>
+              <td class="small fw-bold">{{ e['department'] }} · Y{{ e['year'] }} · {{ e['section'] }}</td>
+              <td class="text-nowrap">
+                <span class="badge-outcome outcome-present">{{ e['present_count'] }}P</span>
+                <span class="badge-outcome outcome-absent">{{ e['absent_count'] }}A</span>
+                <span class="badge-outcome outcome-neutral">{{ e['class_total'] }}</span>
+              </td>
+              <td class="text-end">
+                <a href="{{ url_for('attendance_entry', department=e['department'], year=e['year'], section=e['section'], date=e['date']) }}" class="btn btn-classic-outline btn-sm">Open</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted">No register entries yet.</div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+<!-- 4. Monthly Outcomes -->
+<section id="section-monthly" class="classic-card overflow-hidden mb-4">
+  <div class="classic-card-header">Monthly Outcomes</div>
+  {% if monthly_summary %}
+  <div class="table-responsive">
+    <table class="table table-classic">
+      <thead>
+        <tr>
+          <th>Month</th>
+          <th>Days Recorded</th>
+          <th>Present</th>
+          <th>Absent</th>
+          <th>Total Marks</th>
+          <th>Attendance %</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in monthly_summary %}
+        <tr>
+          <td class="mono fw-bold">{{ m['month'] }}</td>
+          <td>{{ m['days_recorded'] }}</td>
+          <td>{{ m['present_count'] }}</td>
+          <td>{{ m['absent_count'] }}</td>
+          <td>{{ m['total_marked'] }}</td>
+          <td>
+            <span class="badge-outcome {{ 'outcome-absent' if m['pct'] < 75 else 'outcome-present' }}">{{ m['pct'] }}%</span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-4 text-center text-muted">No monthly attendance records yet.</div>
+  {% endif %}
+</section>
+
+<!-- 5. HOD Department WhatsApp Outcomes -->
+<section id="section-hod">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h4 mb-0">HOD WhatsApp Report Outcomes ({{ date_str }})</h2>
+    <a href="{{ url_for('hods') }}" class="btn btn-classic-outline btn-sm">Manage HOD Contacts</a>
+  </div>
+  <div class="row g-4">
+    {% for item in hod_reports %}
+    <div class="col-12 col-lg-6">
+      <div class="classic-card overflow-hidden h-100 d-flex flex-column">
+        <div class="classic-card-header-dark d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span class="h5 mb-0">{{ item['department'] }}</span>
+          {% if item['hod'] %}
+            <span class="badge-outcome outcome-present">{{ item['hod']['name'] }} (+{{ item['hod']['whatsapp'] }})</span>
+          {% else %}
+            <span class="badge-outcome outcome-absent">No HOD saved</span>
+          {% endif %}
+        </div>
+        <div class="p-3 d-flex flex-column flex-grow-1">
+          <textarea id="out-msg-{{ loop.index }}" class="form-control mono small flex-grow-1 mb-3" rows="7" readonly>{{ item['message'] }}</textarea>
+          <div class="d-flex flex-wrap gap-2 mt-auto">
+            <button type="button" class="btn btn-classic-outline btn-copy-msg" data-target="out-msg-{{ loop.index }}">Copy Message</button>
+            {% if item['wa_url'] %}
+              <a href="{{ item['wa_url'] }}" target="_blank" rel="noopener noreferrer" class="btn btn-terracotta">Send via WhatsApp</a>
+            {% else %}
+              <a href="{{ url_for('hods', department=item['department']) }}" class="btn btn-terracotta">Add HOD</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    document.querySelectorAll(".btn-copy-msg").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const textarea = document.getElementById(btn.dataset.target);
+        if (!textarea) return;
+        const original = btn.textContent;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(textarea.value);
+          } else {
+            textarea.select();
+            document.execCommand("copy");
+          }
+          btn.textContent = "Copied!";
+          setTimeout(() => { btn.textContent = original; }, 1800);
+        } catch (_err) {
+          textarea.select();
+          document.execCommand("copy");
+          btn.textContent = "Copied!";
+          setTimeout(() => { btn.textContent = original; }, 1800);
+        }
+      });
+    });
+  })();
+</script>
+{% endblock %}

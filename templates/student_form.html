@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Register Student' if mode == 'create' else 'Edit Student' }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-8">
+    <div class="classic-card overflow-hidden">
+      <div class="classic-card-header-dark d-flex justify-content-between align-items-center">
+        <h1 class="h5 mb-0">
+          {{ 'Register New Student' if mode == 'create' else 'Edit Student: ' ~ student['roll_no'] }}
+        </h1>
+        <a href="{{ url_for('students_list') }}" class="btn btn-classic-outline btn-sm">Back to List</a>
+      </div>
+      <div class="p-4">
+        <form method="post" action="{{ url_for('new_student') if mode == 'create' else url_for('edit_student', student_id=student['id']) }}">
+          <div class="row g-3">
+            <div class="col-12 col-sm-5">
+              <label for="roll_no" class="form-label fw-bold">Roll Number <span class="text-danger">*</span></label>
+              <input
+                type="text"
+                id="roll_no"
+                name="roll_no"
+                class="form-control mono"
+                value="{{ student['roll_no'] }}"
+                placeholder="e.g. 21CS005"
+                required
+              >
+              <div class="form-text">Used as student's sign-in username.</div>
+            </div>
+            <div class="col-12 col-sm-7">
+              <label for="name" class="form-label fw-bold">Full Name <span class="text-danger">*</span></label>
+              <input
+                type="text"
+                id="name"
+                name="name"
+                class="form-control"
+                value="{{ student['name'] }}"
+                placeholder="Student full name"
+                required
+              >
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label for="mobile" class="form-label fw-bold">Mobile Number</label>
+              <input
+                type="tel"
+                id="mobile"
+                name="mobile"
+                class="form-control mono"
+                value="{{ student['mobile'] or '' }}"
+                placeholder="10-digit or +91..."
+              >
+              <div class="form-text">Included in absentee lists, CSV exports, and HOD WhatsApp reports.</div>
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="email" class="form-label fw-bold">Email (Optional)</label>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                class="form-control"
+                value="{{ student['email'] or '' }}"
+                placeholder="student@college.edu"
+              >
+            </div>
+
+            {% with department=student['department'], year=student['year'], section=student['section'], required_filters=true %}
+              {% include "_filters.html" %}
+            {% endwith %}
+          </div>
+
+          {% if mode == 'edit' %}
+          <hr class="my-4" style="border-top: 2px solid var(--ink); opacity: 1;">
+          <div class="classic-card-tint p-3">
+            <h2 class="h6 mb-2">Student Login Password</h2>
+            <div class="row g-3 align-items-center">
+              <div class="col-12 col-md-7">
+                <label for="new_password" class="form-label fw-bold mb-1">Set Custom Password (Optional)</label>
+                <input
+                  type="password"
+                  id="new_password"
+                  name="new_password"
+                  class="form-control"
+                  minlength="4"
+                  placeholder="Leave blank to keep existing password"
+                >
+              </div>
+              <div class="col-12 col-md-5 pt-md-4">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="reset_password" name="reset_password" value="1">
+                  <label class="form-check-label fw-bold" for="reset_password">
+                    Reset password to roll number
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+          {% else %}
+          <div class="alert alert-info alert-classic mt-3 mb-0">
+            Registering a student automatically creates their login with username and initial password equal to their roll number.
+          </div>
+          {% endif %}
+
+          <div class="d-flex flex-wrap gap-2 mt-4">
+            <button type="submit" class="btn btn-terracotta">
+              {{ 'Register Student' if mode == 'create' else 'Save Changes' }}
+            </button>
+            <a href="{{ url_for('students_list') if mode == 'create' else url_for('student_detail', student_id=student['id']) }}" class="btn btn-classic-outline">
+              Cancel
+            </a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

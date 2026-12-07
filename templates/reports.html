@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Attendance Reports{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Attendance Reports</h1>
+    <p class="text-muted mb-0">Student-wise and monthly attendance summaries. Students below 75% are highlighted.</p>
+  </div>
+  <a
+    href="{{ url_for('export_reports_csv', department=department, year=year, section=section, month=month) }}"
+    class="btn btn-terracotta"
+  >Export CSV</a>
+</div>
+
+<!-- Filters -->
+<div class="classic-card p-3 mb-4">
+  <form method="get" action="{{ url_for('reports') }}" class="row g-3 align-items-end">
+    {% with col_class='col-12 col-sm-6 col-md-3' %}
+      {% include "_filters.html" %}
+    {% endwith %}
+    <div class="col-12 col-sm-6 col-md-3">
+      <label for="report-month" class="form-label fw-bold mb-1">Month (Optional)</label>
+      <input type="month" id="report-month" name="month" class="form-control" value="{{ month }}">
+    </div>
+    <div class="col-12 d-flex flex-wrap gap-2">
+      <button type="submit" class="btn btn-terracotta">Apply Filters</button>
+      <a href="{{ url_for('reports') }}" class="btn btn-classic-outline">Clear Filters</a>
+    </div>
+  </form>
+</div>
+
+<!-- Summary Strip -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="classic-card p-3 h-100">
+      <div class="stat-label text-muted">Students</div>
+      <div class="stat-value mt-1">{{ rows|length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="classic-card p-3 h-100" style="background-color: var(--outcome-present-bg);">
+      <div class="stat-label" style="color: var(--outcome-present-ink);">Present Marks</div>
+      <div class="stat-value mt-1" style="color: var(--outcome-present-ink);">{{ total_present }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="classic-card p-3 h-100" style="background-color: var(--outcome-absent-bg);">
+      <div class="stat-label" style="color: var(--outcome-absent-ink);">Absent Marks</div>
+      <div class="stat-value mt-1" style="color: var(--outcome-absent-ink);">{{ total_absent }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="classic-card-terracotta p-3 h-100">
+      <div class="stat-label" style="color: var(--text-on-accent);">Overall %</div>
+      <div class="stat-value mt-1">{% if overall_pct is not none %}{{ overall_pct }}%{% else %}—{% endif %}</div>
+      <div class="small mt-1" style="color: var(--text-on-accent);">{{ below_75_count }} below 75%</div>
+    </div>
+  </div>
+</div>
+
+{% include "_dept_charts.html" %}
+
+<!-- Student-wise Table -->
+<div class="classic-card overflow-hidden mb-4">
+  <div class="classic-card-header d-flex justify-content-between align-items-center">
+    <span>Student-Wise Attendance {{ '(' ~ month ~ ')' if month else '(All Dates)' }}</span>
+    <span class="badge-outcome outcome-absent">{{ below_75_count }} Under 75%</span>
+  </div>
+  {% if rows %}
+  <div class="table-responsive">
+    <table class="table table-classic">
+      <thead>
+        <tr>
+          <th>Roll No</th>
+          <th>Name</th>
+          <th>Class</th>
+          <th>Mobile</th>
+          <th>Present</th>
+          <th>Absent</th>
+          <th>Marked</th>
+          <th>Percentage</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr class="{{ 'row-below-75' if r['below_75'] else '' }}">
+          <td class="mono fw-bold">{{ r['roll_no'] }}</td>
+          <td>
+            <a href="{{ url_for('student_detail', student_id=r['id']) }}" class="fw-bold text-decoration-none" style="color: var(--terracotta-dark);">
+              {{ r['name'] }}
+            </a>
+          </td>
+          <td>{{ r['department'] }} · Year {{ r['year'] }} · Sec {{ r['section'] }}</td>
+          <td class="mono small">{{ r['mobile'] or '—' }}</td>
+          <td>{{ r['present_count'] }}</td>
+          <td>{{ r['absent_count'] }}</td>
+          <td>{{ r['total_marked'] }}</td>
+          <td>
+            {% if r['percentage'] is not none %}
+              <span class="badge-outcome {{ 'outcome-absent' if r['below_75'] else 'outcome-present' }}">
+                {{ r['percentage'] }}%
+              </span>
+            {% else %}
+              <span class="badge-outcome outcome-neutral">No records</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-4 text-center text-muted">No students match these filters.</div>
+  {% endif %}
+</div>
+
+<!-- Monthly Breakdown Table -->
+<div class="classic-card overflow-hidden">
+  <div class="classic-card-header">
+    Monthly Breakdown
+  </div>
+  {% if monthly_summary %}
+  <div class="table-responsive">
+    <table class="table table-classic">
+      <thead>
+        <tr>
+          <th>Month</th>
+          <th>Days Recorded</th>
+          <th>Present</th>
+          <th>Absent</th>
+          <th>Total Marks</th>
+          <th>Attendance %</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in monthly_summary %}
+        <tr>
+          <td class="mono fw-bold">{{ m['month'] }}</td>
+          <td>{{ m['days_recorded'] }}</td>
+          <td>{{ m['present_count'] }}</td>
+          <td>{{ m['absent_count'] }}</td>
+          <td>{{ m['total_marked'] }}</td>
+          <td>
+            <span class="badge-outcome {{ 'outcome-absent' if m['pct'] < 75 else 'outcome-present' }}">
+              {{ m['pct'] }}%
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="p-4 text-center text-muted">No attendance records found for the selected filters.</div>
+  {% endif %}
+</div>
+{% endblock %}

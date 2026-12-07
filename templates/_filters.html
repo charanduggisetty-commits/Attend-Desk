@@ -1,0 +1,38 @@
+{# Shared department / year / section select controls.
+   Expected context variables:
+     department, year, section (selected strings)
+     required_filters (bool, default False)
+     col_class (str, default 'col-12 col-sm-4')
+#}
+{% set req = required_filters|default(false) %}
+{% set col = col_class|default('col-12 col-sm-4') %}
+
+<div class="{{ col }}">
+  <label for="filter-department" class="form-label fw-bold mb-1">Department</label>
+  <select id="filter-department" name="department" class="form-select" {% if req %}required{% endif %}>
+    <option value="">{% if req %}Select department…{% else %}All departments{% endif %}</option>
+    {% for dept in DEPARTMENTS %}
+      <option value="{{ dept }}" {% if department == dept %}selected{% endif %}>{{ dept }}</option>
+    {% endfor %}
+  </select>
+</div>
+
+<div class="{{ col }}">
+  <label for="filter-year" class="form-label fw-bold mb-1">Year</label>
+  <select id="filter-year" name="year" class="form-select" {% if req %}required{% endif %}>
+    <option value="">{% if req %}Select year…{% else %}All years{% endif %}</option>
+    {% for yr in YEARS %}
+      <option value="{{ yr }}" {% if year == yr %}selected{% endif %}>Year {{ yr }}</option>
+    {% endfor %}
+  </select>
+</div>
+
+<div class="{{ col }}">
+  <label for="filter-section" class="form-label fw-bold mb-1">Section</label>
+  <select id="filter-section" name="section" class="form-select" {% if req %}required{% endif %}>
+    <option value="">{% if req %}Select section…{% else %}All sections{% endif %}</option>
+    {% for sec in SECTIONS %}
+      <option value="{{ sec }}" {% if section == sec %}selected{% endif %}>Section {{ sec }}</option>
+    {% endfor %}
+  </select>
+</div>

@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Attendance Entry{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Attendance Entry</h1>
+    <p class="text-muted mb-0">Select a class and date to load the register and mark Present or Absent.</p>
+  </div>
+  <a href="{{ url_for('dashboard') }}" class="btn btn-classic-outline">Back to Dashboard</a>
+</div>
+
+<!-- Class & Date Selector -->
+<div class="classic-card p-3 mb-4">
+  <form method="get" action="{{ url_for('attendance_entry') }}" class="row g-3 align-items-end">
+    {% with required_filters=true, col_class='col-12 col-sm-6 col-md-3' %}
+      {% include "_filters.html" %}
+    {% endwith %}
+    <div class="col-12 col-sm-6 col-md-3">
+      <label for="attendance-date" class="form-label fw-bold mb-1">Date</label>
+      <input
+        type="date"
+        id="attendance-date"
+        name="date"
+        class="form-control"
+        value="{{ date_str }}"
+        required
+      >
+    </div>
+    <div class="col-12">
+      <button type="submit" class="btn btn-terracotta">Load Class</button>
+    </div>
+  </form>
+</div>
+
+{% if class_loaded %}
+<div class="classic-card overflow-hidden">
+  <div class="classic-card-header-dark d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <span class="h5 mb-0">{{ department }} · Year {{ year }} · Section {{ section }}</span>
+      <span class="badge-outcome outcome-neutral ms-2 mono">{{ date_str }}</span>
+    </div>
+    <span class="small" style="color: var(--text-on-accent);">{{ roster|length }} student{{ '' if roster|length == 1 else 's' }}</span>
+  </div>
+
+  {% if roster %}
+  <form method="post" action="{{ url_for('attendance_entry') }}">
+    <input type="hidden" name="department" value="{{ department }}">
+    <input type="hidden" name="year" value="{{ year }}">
+    <input type="hidden" name="section" value="{{ section }}">
+    <input type="hidden" name="date" value="{{ date_str }}">
+
+    <div class="p-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="background-color: var(--bg-sage-tint); border-bottom: 2px solid var(--ink);">
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" id="btn-all-present" class="btn btn-classic-outline btn-sm">All Present</button>
+        <button type="button" id="btn-all-absent" class="btn btn-classic-danger btn-sm">All Absent</button>
+      </div>
+      <div id="live-tally" class="d-flex flex-wrap gap-2 small fw-bold" aria-live="polite">
+        <span class="badge-outcome outcome-present">Present: <span id="count-present">0</span></span>
+        <span class="badge-outcome outcome-absent">Absent: <span id="count-absent">0</span></span>
+        <span class="badge-outcome outcome-neutral">Unmarked: <span id="count-unmarked">0</span></span>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-classic">
+        <thead>
+          <tr>
+            <th>Roll No</th>
+            <th>Student Name</th>
+            <th>Current State</th>
+            <th class="text-end">Mark Attendance</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for stu in roster %}
+          <tr data-student-row>
+            <td class="mono fw-bold">{{ stu['roll_no'] }}</td>
+            <td class="fw-bold">{{ stu['name'] }}</td>
+            <td>
+              {% if stu['existing_status'] == 'Present' %}
+                <span class="badge-outcome outcome-present">Saved: Present</span>
+              {% elif stu['existing_status'] == 'Absent' %}
+                <span class="badge-outcome outcome-absent">Saved: Absent</span>
+              {% else %}
+                <span class="badge-outcome outcome-neutral">Not marked</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <div class="btn-group" role="group" aria-label="Attendance for {{ stu['name'] }}">
+                <input
+                  type="radio"
+                  class="btn-check status-radio"
+                  name="status_{{ stu['id'] }}"
+                  id="present-{{ stu['id'] }}"
+                  value="Present"
+                  {% if stu['existing_status'] == 'Present' %}checked{% endif %}
+                >
+                <label class="btn btn-sm btn-classic-outline" for="present-{{ stu['id'] }}">Present</label>
+
+                <input
+                  type="radio"
+                  class="btn-check status-radio"
+                  name="status_{{ stu['id'] }}"
+                  id="absent-{{ stu['id'] }}"
+                  value="Absent"
+                  {% if stu['existing_status'] == 'Absent' %}checked{% endif %}
+                >
+                <label class="btn btn-sm btn-classic-outline" for="absent-{{ stu['id'] }}">Absent</label>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="p-3 d-flex justify-content-end gap-2" style="background-color: var(--bg-sage-tint); border-top: 2px solid var(--ink);">
+      <button type="submit" class="btn btn-terracotta px-4">Save Attendance</button>
+    </div>
+  </form>
+  {% else %}
+  <div class="p-4 text-center">
+    <p class="text-muted mb-3">
+      No students are registered in <strong>{{ department }} · Year {{ year }} · Section {{ section }}</strong> yet.
+    </p>
+    <a href="{{ url_for('new_student', department=department, year=year, section=section) }}" class="btn btn-terracotta">
+      Register Student in This Class
+    </a>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if class_loaded and roster %}
+<script>
+  (function () {
+    const rows = document.querySelectorAll("tr[data-student-row]");
+    const countPresentEl = document.getElementById("count-present");
+    const countAbsentEl = document.getElementById("count-absent");
+    const countUnmarkedEl = document.getElementById("count-unmarked");
+
+    function updateUI() {
+      let p = 0, a = 0, u = 0;
+      rows.forEach((row) => {
+        const presentRadio = row.querySelector('input[value="Present"]');
+        const absentRadio = row.querySelector('input[value="Absent"]');
+        const presentLabel = row.querySelector('label[for="' + presentRadio.id + '"]');
+        const absentLabel = row.querySelector('label[for="' + absentRadio.id + '"]');
+
+        presentLabel.style.backgroundColor = presentRadio.checked ? "var(--outcome-present-bg)" : "#FFFDF9";
+        presentLabel.style.color = presentRadio.checked ? "var(--outcome-present-ink)" : "var(--ink)";
+        absentLabel.style.backgroundColor = absentRadio.checked ? "var(--outcome-absent-bg)" : "#FFFDF9";
+        absentLabel.style.color = absentRadio.checked ? "var(--outcome-absent-ink)" : "var(--ink)";
+
+        if (presentRadio.checked) p++;
+        else if (absentRadio.checked) a++;
+        else u++;
+      });
+      countPresentEl.textContent = p;
+      countAbsentEl.textContent = a;
+      countUnmarkedEl.textContent = u;
+    }
+
+    document.getElementById("btn-all-present").addEventListener("click", () => {
+      document.querySelectorAll('input[value="Present"]').forEach((r) => { r.checked = true; });
+      updateUI();
+    });
+
+    document.getElementById("btn-all-absent").addEventListener("click", () => {
+      document.querySelectorAll('input[value="Absent"]').forEach((r) => { r.checked = true; });
+      updateUI();
+    });
+
+    document.querySelectorAll(".status-radio").forEach((r) => {
+      r.addEventListener("change", updateUI);
+    });
+
+    updateUI();
+  })();
+</script>
+{% endif %}
+{% endblock %}
